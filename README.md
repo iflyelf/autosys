@@ -213,6 +213,14 @@ fatal: [10.1.230.29]: FAILED! => {"msg": "The module interpreter '/usr/bin/pytho
 也可以在目标机安装 `python-is-python3`（Ubuntu/Debian）补上 `/usr/bin/python`，
 但更推荐上面按主机指定解释器的方式。
 
+> **实测有效**：库存、变量组、镜像配置都查不出问题、任务却始终用 `/usr/bin/python` 时，
+> 在「变量组（Environment）」加 `ansible_python_interpreter: auto_silent` 并把变量组挂到该模板，
+> 重跑即可恢复。原因是额外变量优先级最高，能压过仓库里的 `ansible.cfg` 和 playbook 变量。
+>
+> 注意任务执行时的配置查找顺序：`仓库目录/ansible.cfg` → `$HOME/.ansible.cfg` → `/etc/ansible/ansible.cfg`。
+> 容器里 `ansible-config dump` 显示正常，并不代表任务用的就是那份配置——仓库（尤其是「本地(local)」
+> 类型的仓库，任务直接在该目录里运行）自带的 `ansible.cfg` 会整份覆盖镜像配置。
+
 ## 常用命令
 
 ```bash
