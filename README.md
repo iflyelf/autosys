@@ -169,10 +169,30 @@ fatal: [10.1.230.29]: FAILED! => {"msg": "The module interpreter '/usr/bin/pytho
 
    有覆盖就删除该行，或改成 `auto_silent`，然后 `docker restart autosys`。
 
-2. 检查库存/变量组里是否写死了 `ansible_python_interpreter=/usr/bin/python`
-   （变量优先级高于 ansible.cfg，最常见的就是库存模板里带的这一行）。
+2. 如果 `ansible-config dump` 已显示 `auto_silent`、任务仍报 `/usr/bin/python`，
+   说明该值来自**优先级更高的变量**（变量 > ansible.cfg）。在容器里一次性排查：
 
-3. 不想改配置时，在平台的「变量组（Environment）」或任务模板的额外变量里加一条，立即生效：
+   ```bash
+   docker exec -it autosys sh -lc '
+     echo "== 配置文件来源"; ansible-config dump --only-changed | grep -iE "CONFIG_FILE|INTERPRETER"
+     echo "== 项目仓库自带的 ansible.cfg (会覆盖 /etc/ansible/ansible.cfg)"; find /tmp/autosys -name ansible.cfg 2>/dev/null
+     echo "== 仓库/库存里写死的解释器"; grep -rn "ansible_python_interpreter" /tmp/autosys 2>/dev/null | head -20
+     echo "== 容器环境变量"; env | grep -i ANSIBLE
+     echo "== 用户级配置"; grep -n interpreter /root/.ansible.cfg 2>/dev/null
+   '
+   ```
+
+   常见来源按概率排序：
+
+   - 库存（Inventory）里给主机/组写了 `ansible_python_interpreter: /usr/bin/python`
+   - 平台「变量组（Environment）」或任务模板的额外变量里写了
+   - 项目 Git 仓库自带 `ansible.cfg`，任务运行目录就在该仓库下，会覆盖 `/etc/ansible/ansible.cfg`
+   - 任务模板选了 **Runner**：此时任务在 runner 容器里执行，autosys 镜像的 `ansible.cfg` 不生效
+
+   > 想确认某次任务用的是哪个配置文件，把任务模板的日志级别临时调到 `-vvv`，
+   > 日志里会出现 `Using /path/to/ansible.cfg as config file`。
+
+3. 不想逐个排查时，在平台的「变量组（Environment）」里加一条即可压过库存变量（额外变量优先级最高），立即生效：
 
    ```yaml
    ansible_python_interpreter: auto_silent   # 自动探测
