@@ -145,6 +145,54 @@ docker run -d --name autosys --restart always \
 
 额外的 Python 依赖写进 `/etc/autosys/requirements.txt`，容器启动时会安装到 ansible venv。
 
+## 常见问题
+
+### 任务报 `The module interpreter '/usr/bin/python' was not found`
+
+```
+/bin/sh: 1: /usr/bin/python: not found
+fatal: [10.1.230.29]: FAILED! => {"msg": "The module interpreter '/usr/bin/python' was not found.", "rc": 127}
+```
+
+原因：`interpreter_python = /usr/bin/python` 会作用到**所有被管主机**。Ubuntu 22.04+、Debian 12+、RHEL 9+
+默认只有 `python3`，没有 `/usr/bin/python` 这个路径，于是 setup 模块直接起不来。
+
+镜像已默认使用 `interpreter_python = auto_silent`（自动探测 python3.13/3.12/…/python3，且不告警）。
+如果仍报错，按下面顺序排查：
+
+1. 确认没有被旧配置覆盖（`/etc/ansible/ansible.cfg` 里不应出现 `/usr/bin/python`）：
+
+   ```bash
+   docker exec autosys ansible-config dump --only-changed | grep -i INTERPRETER
+   docker exec autosys grep -n interpreter_python /etc/ansible/ansible.cfg
+   ```
+
+   有覆盖就删除该行，或改成 `auto_silent`，然后 `docker restart autosys`。
+
+2. 检查库存/变量组里是否写死了 `ansible_python_interpreter=/usr/bin/python`
+   （变量优先级高于 ansible.cfg，最常见的就是库存模板里带的这一行）。
+
+3. 不想改配置时，在平台的「变量组（Environment）」或任务模板的额外变量里加一条，立即生效：
+
+   ```yaml
+   ansible_python_interpreter: auto_silent   # 自动探测
+   # 或明确指定
+   ansible_python_interpreter: /usr/bin/python3
+   ```
+
+4. 混合环境（例如还有 CentOS 7 这类只有 `python2` 的机器），建议按主机设置，不要全局写死：
+
+   ```yaml
+   # 库存 YAML 示例
+   all:
+     hosts:
+       deb12:   { ansible_host: 10.1.230.28, ansible_python_interpreter: /usr/bin/python3 }
+       centos7: { ansible_host: 10.1.230.29, ansible_python_interpreter: /usr/bin/python }
+   ```
+
+也可以在目标机安装 `python-is-python3`（Ubuntu/Debian）补上 `/usr/bin/python`，
+但更推荐上面按主机指定解释器的方式。
+
 ## 常用命令
 
 ```bash
