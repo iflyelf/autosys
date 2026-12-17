@@ -33,8 +33,8 @@ ENV TZ=${TZ}
 # 上游源码与版本: GitHub Actions 解析上游最新 release 后通过 --build-arg 注入
 # SEMAPHORE_REF 支持 branch / tag / commit
 ARG SEMAPHORE_REPO=https://github.com/semaphoreui/semaphore.git
-ARG SEMAPHORE_REF=v2.20.25
-ARG VERSION=v2.20.25
+ARG SEMAPHORE_REF=v2.20.26
+ARG VERSION=v2.20.26
 
 # Go 模块代理 / npm 源 (海外构建可覆盖为官方源)
 ARG GOPROXY=https://goproxy.cn,direct
