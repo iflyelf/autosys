@@ -23,7 +23,7 @@
 | Task 输出 / 阶段解析 / 任务摘要 | ✅ 完成 | `pro/services/tasks/task_outputs_factory.go`（含 Ansible 回调插件）、`pro/pkg/stage_parsers/next_step.go`、`pro/db/sql/ansible_task.go`、`tests/profeatures/task_summary_test.go` | outputs 收集/校验/合并 + Ansible 主机统计与失败任务解析测试通过；Terraform 阶段行暂未生成 |
 | Docker 执行器 / K8s 执行器 | ✅ 完成 | `services/tasks/container_executor.go`（复用 LocalExecutor.Prepare，在容器/Pod 中执行 Ansible/Shell/Terraform 并支持确认流程与 outputs）、`pro/services/tasks/container/{runtime,docker,k8s}.go`、`pro/services/tasks/docker/config.go`、`pro/services/tasks/k8s/config.go`、`tests/profeatures/{container_runtime,executor_provider}_test.go` | 运行时客户端用协议假服务测试、Provider 接线测试通过；**未在真实 Docker/K8s 环境端到端验证** |
 | Workflows 工作流 | ✅ 完成 | `pro/db/Workflow.go`、`pro/db/sql/workflow.go`、`pro/services/server/workflow_svc.go`、`workflow_inputs.go`、`workflow_reconciler.go`、`pro/api/projects/workflows.go`、`pro/db/factory/factory.go`、`tests/profeatures/workflow_{store,engine,http}_test.go` | 存储层（模板/修订图/运行/审批/延时/条件更新）+ 编排引擎（顺序/分支/变量与输出传递/审批/延时/停止/恢复/对账）+ HTTP 接口联调单测通过；`go build ./... && go test ./...` 全通过 |
-| HA 高可用（Redis） | ⏳ 待实现（功能开关已关闭） | `pro/services/ha/ha.go`、`pro/services/tasks/task_state_store_factory.go` | 需要 Redis 与多副本部署才值得做 |
+| HA 高可用（Redis） | ✅ 完成 | `pro/pkg/haredis/{client,keys}.go`（自研 RESP2 客户端/连接池/TLS/Sentinel/PubSub）、`pro/services/ha/*.go`、`pro/services/tasks/{task_state_store_factory,redis_task_state_store}.go`、`tests/profeatures/ha_{redis,task_state}_test.go` | 内置假 RESP 服务单测覆盖 Redis/Sentinel 切换、节点心跳与过期、孤儿任务清理、集群面板、工作流锁、审计租约、计划去重、WebSocket 广播、Runner 缓存跨节点失效与 Redis 任务状态；另用真实 Redis 7 验证协议/发布订阅。**已知限制**：完整审计导出 worker 仍为上游占位（仅实现租约）；仅支持单机 Redis 与 Sentinel，不含 Redis Cluster；真实 Sentinel 故障转移未纳入自动化 CI |
 
 ### 功能开关说明
 
@@ -225,9 +225,10 @@ func GetFeatures(user *db.User, plan string) pro_interfaces.Features {
 
 ### 3.10 HA（最后考虑）
 
-- **现状**：单实例运行；`pro/services/ha/ha.go` 52 行占位。配置里已有 HA/Redis 相关项。
-- **实现**：Redis 租约选主（定时任务、清理任务只在一个节点执行）、分布式锁（任务并发限制、工作流推进）、会话共享（cookie/签名密钥一致即可，无需共享存储）、健康检查。
-- **评估**：只有确实需要多副本/滚动升级时再做；单实例可以先用"外部数据库 + 快速重启"方案，成本低得多。
+- **现状**：已完成并开启 `HighAvailability` 功能开关。`ha.enabled=true` 且 `ha.engine=redis|redis_sentinel` 时由共享 Redis 协调多节点；未启用时所有工厂返回 nil，保持单机内存语义。
+- **实现**：`pro/pkg/haredis` 自研最小 RESP2 客户端（连接池、TLS、AUTH/SELECT、Sentinel 主库发现与失败重试、Pub/Sub 断线重订阅，不改 go.mod）；`pro/services/ha` 实现节点心跳与 TTL（`ha:node:<id>`）、掉线节点任务回收（孤儿清理）、集群面板（节点 + Redis INFO/keyspace 分组）、工作流运行/启动分布式锁、审计导出目标租约+续期+`Lost`、计划执行去重锁、WebSocket 跨节点广播、Runner 缓存版本号跨节点失效；`pro/services/tasks` 实现完整 Redis `TaskStateStore`（共享队列/运行中/活跃项目/别名/claim/finalize/运行时字段/停止广播，并保留本地 TaskRunner 指针以正确 kill/对账）及内存版回退。
+- **验证**：`tests/profeatures` 使用内置假 RESP 服务（覆盖 TTL、Pub/Sub、Sentinel 故障转移）跑全部组件单测；用真实 Redis 7 容器验证命令、Pub/Sub、锁/租约与任务状态；`go build ./... && go test ./...` 通过。
+- **已知限制**：完整审计导出 worker 仍是上游占位（本次只提供租约实现）；不支持 Redis Cluster；真实 Sentinel 故障转移靠本地/Docker 手工验证，CI 仅用假服务测试；HA 下定时任务刷新线程每 60s 重载 DB。
 
 ## 4. 分期路线图
 
@@ -238,7 +239,7 @@ func GetFeatures(user *db.User, plan string) pro_interfaces.Features {
 | 2 | Terraform Backend → 项目级 Runner → Vault Secret Storage | 2~3 周 | 生产常用能力补齐 |
 | 3 | Docker 执行器 → 其余 Secret 后端 | 2~4 周 | 隔离执行可选启用 |
 | 4 | Workflows（最小可用 → 完整） | 5~8 周 | 工作流端到端可用 |
-| 5（可选） | K8s 执行器、HA | 按需 | 视部署规模决定 |
+| 5（可选） | K8s 执行器（HA 已完成） | 按需 | 视部署规模决定 |
 
 每个阶段结束打一个 tag（如 `enhance-v1`），与上游版本解耦，随时可以只打上游补丁回退。
 

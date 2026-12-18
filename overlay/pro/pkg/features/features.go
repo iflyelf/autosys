@@ -21,8 +21,8 @@ func allFeatures() pro_interfaces.Features {
 		SecretStorageManagementEx: true,
 		CustomRolesManagement:     true,
 		GlobalRolesManagement:     true,
-		// HA (Redis) 尚未实现, 实现后开启
-		HighAvailability: false,
+		// HA (Redis) 由 overlay 自研实现 (pro/services/ha, pro/services/tasks)
+		HighAvailability: true,
 		// 工作流引擎与接口已由 overlay 自行实现
 		Workflows:                      true,
 		WorkflowIntegrationsManagement: true,
