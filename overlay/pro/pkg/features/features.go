@@ -13,20 +13,22 @@ import (
 // allFeatures 是 autosys 已自行实现的全部功能。
 func allFeatures() pro_interfaces.Features {
 	return pro_interfaces.Features{
-		ProjectRunners:                 true,
-		TerraformBackend:               true,
-		TaskSummary:                    true,
-		SecretStorages:                 true,
-		SecretStorageManagement:        true,
-		SecretStorageManagementEx:      true,
-		CustomRolesManagement:          true,
-		GlobalRolesManagement:          true,
-		HighAvailability:               true,
-		Workflows:                      true,
-		WorkflowIntegrationsManagement: true,
-		// Docker / K8s 执行器: 容器运行时客户端已完成, ExecutorProvider 接入后开启
-		DockerExecutor:  false,
-		K8sExecutor:     false,
+		ProjectRunners:            true,
+		TerraformBackend:          true,
+		TaskSummary:               true,
+		SecretStorages:            true,
+		SecretStorageManagement:   true,
+		SecretStorageManagementEx: true,
+		CustomRolesManagement:     true,
+		GlobalRolesManagement:     true,
+		// HA (Redis) 尚未实现, 实现后开启
+		HighAvailability: false,
+		// 工作流引擎与接口尚未实现, 实现后开启
+		Workflows:                      false,
+		WorkflowIntegrationsManagement: false,
+		// Docker / K8s 执行器已接入 ExecutorProvider
+		DockerExecutor:  true,
+		K8sExecutor:     true,
 		AuditLogFilters: true,
 	}
 }
