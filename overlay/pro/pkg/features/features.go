@@ -23,9 +23,9 @@ func allFeatures() pro_interfaces.Features {
 		GlobalRolesManagement:     true,
 		// HA (Redis) 尚未实现, 实现后开启
 		HighAvailability: false,
-		// 工作流引擎与接口尚未实现, 实现后开启
-		Workflows:                      false,
-		WorkflowIntegrationsManagement: false,
+		// 工作流引擎与接口已由 overlay 自行实现
+		Workflows:                      true,
+		WorkflowIntegrationsManagement: true,
 		// Docker / K8s 执行器已接入 ExecutorProvider
 		DockerExecutor:  true,
 		K8sExecutor:     true,

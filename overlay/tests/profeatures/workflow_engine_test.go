@@ -12,8 +12,8 @@ import (
 	coresql "github.com/semaphoreui/semaphore/db/sql"
 	"github.com/semaphoreui/semaphore/pkg/common_errors"
 	"github.com/semaphoreui/semaphore/pkg/task_logger"
-	"github.com/semaphoreui/semaphore/pro_interfaces"
 	proserver "github.com/semaphoreui/semaphore/pro/services/server"
+	"github.com/semaphoreui/semaphore/pro_interfaces"
 )
 
 type fakeWorkflowEnqueuer struct {
@@ -775,4 +775,3 @@ func TestWorkflowEngine_ArtifactsEndpoint(t *testing.T) {
 		t.Fatalf("missing run should be not found, got %v", err)
 	}
 }
-

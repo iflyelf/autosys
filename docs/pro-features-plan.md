@@ -22,7 +22,7 @@
 | Secret Storage（Vault / OpenBao / AWS SM / Azure KV / DVLS） | ✅ 完成 | `pro/services/server/secret_storage_svc.go`、`secret_backend.go`、`access_key_serializer_{vault,aws_sm,azure_kv,dvls}.go`、`tests/profeatures/secret_storage_test.go`、`secret_backends_test.go` | 四个后端（Vault 用本地假服务，其余用协议假服务）序列化/反序列化/删除/列表 + 项目级与环境级同步测试通过 |
 | Task 输出 / 阶段解析 / 任务摘要 | ✅ 完成 | `pro/services/tasks/task_outputs_factory.go`（含 Ansible 回调插件）、`pro/pkg/stage_parsers/next_step.go`、`pro/db/sql/ansible_task.go`、`tests/profeatures/task_summary_test.go` | outputs 收集/校验/合并 + Ansible 主机统计与失败任务解析测试通过；Terraform 阶段行暂未生成 |
 | Docker 执行器 / K8s 执行器 | ✅ 完成 | `services/tasks/container_executor.go`（复用 LocalExecutor.Prepare，在容器/Pod 中执行 Ansible/Shell/Terraform 并支持确认流程与 outputs）、`pro/services/tasks/container/{runtime,docker,k8s}.go`、`pro/services/tasks/docker/config.go`、`pro/services/tasks/k8s/config.go`、`tests/profeatures/{container_runtime,executor_provider}_test.go` | 运行时客户端用协议假服务测试、Provider 接线测试通过；**未在真实 Docker/K8s 环境端到端验证** |
-| Workflows 工作流 | ⏳ 待实现（功能开关已关闭） | `pro/api/projects/workflows.go`、`pro/db/sql/workflow.go`、`pro/services/server/workflow_svc.go` | 拆分: A 存储层 → B 编排引擎 → C 接口联调 |
+| Workflows 工作流 | ✅ 完成 | `pro/db/Workflow.go`、`pro/db/sql/workflow.go`、`pro/services/server/workflow_svc.go`、`workflow_inputs.go`、`workflow_reconciler.go`、`pro/api/projects/workflows.go`、`pro/db/factory/factory.go`、`tests/profeatures/workflow_{store,engine,http}_test.go` | 存储层（模板/修订图/运行/审批/延时/条件更新）+ 编排引擎（顺序/分支/变量与输出传递/审批/延时/停止/恢复/对账）+ HTTP 接口联调单测通过；`go build ./... && go test ./...` 全通过 |
 | HA 高可用（Redis） | ⏳ 待实现（功能开关已关闭） | `pro/services/ha/ha.go`、`pro/services/tasks/task_state_store_factory.go` | 需要 Redis 与多副本部署才值得做 |
 
 ### 功能开关说明

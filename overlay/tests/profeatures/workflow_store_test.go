@@ -98,9 +98,9 @@ func sampleWorkflow(projectID int, templateID int) db.WorkflowTemplate {
 				PositionY:    120,
 			},
 			{
-				ID:    5,
-				Kind:  db.WorkflowNodeNoteKind,
-				Note:  new("annotation"),
+				ID:        5,
+				Kind:      db.WorkflowNodeNoteKind,
+				Note:      new("annotation"),
 				PositionX: 50,
 				PositionY: 150,
 			},

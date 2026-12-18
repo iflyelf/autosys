@@ -34,9 +34,9 @@ type workflowInputCandidate struct {
 }
 
 type workflowGraphView struct {
-	nodesByID   map[int]db.WorkflowNode
+	nodesByID    map[int]db.WorkflowNode
 	orderedNodes []db.WorkflowNode
-	incoming    map[int][]db.WorkflowEdge
+	incoming     map[int][]db.WorkflowEdge
 }
 
 func buildWorkflowGraphView(graph db.WorkflowTemplate) workflowGraphView {
@@ -523,6 +523,18 @@ func workflowValueAllowed(v db.SurveyVar, s string) bool {
 	return false
 }
 
+func workflowJSONNumberIntString(n json.Number) (string, bool) {
+	raw := n.String()
+	if workflowIntPattern.MatchString(raw) {
+		return raw, true
+	}
+	f, err := n.Float64()
+	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) || f != math.Trunc(f) {
+		return "", false
+	}
+	return strconv.FormatInt(int64(f), 10), true
+}
+
 // coerceWorkflowInputValue converts an output/workflow/static value into the
 // shape a survey variable holds in task.Environment.
 func coerceWorkflowInputValue(v db.SurveyVar, raw any) (any, error) {
@@ -540,11 +552,10 @@ func coerceWorkflowInputValue(v db.SurveyVar, raw any) (any, error) {
 			}
 			return n, nil
 		case json.Number:
-			s := n.String()
-			if !workflowIntPattern.MatchString(s) {
-				return nil, fmt.Errorf("value must be an integer")
+			if s, ok := workflowJSONNumberIntString(n); ok {
+				return s, nil
 			}
-			return s, nil
+			return nil, fmt.Errorf("value must be an integer")
 		case float64:
 			if math.IsNaN(n) || math.IsInf(n, 0) || n != math.Trunc(n) {
 				return nil, fmt.Errorf("value must be an integer")
@@ -625,10 +636,10 @@ func normalizeWorkflowSurveyAnswer(v db.SurveyVar, raw any) (any, error) {
 			}
 			return n, nil
 		case json.Number:
-			if !workflowIntPattern.MatchString(n.String()) {
-				return nil, invalid("value must be an integer")
+			if s, ok := workflowJSONNumberIntString(n); ok {
+				return s, nil
 			}
-			return n.String(), nil
+			return nil, invalid("value must be an integer")
 		case float64:
 			if math.IsNaN(n) || math.IsInf(n, 0) || n != math.Trunc(n) {
 				return nil, invalid("value must be an integer")
