@@ -13,6 +13,9 @@ autosys（自动化平台）是 [Semaphore UI](https://github.com/semaphoreui/se
 
 ## 与上游的差异
 
+> 开源版里被 PRO 开关屏蔽的功能（工作流、自定义角色、审计过滤导出等）的**自研实现规划**见
+> [`docs/pro-features-plan.md`](./docs/pro-features-plan.md)。目前仅为方案设计，未开始编码。
+
 | 项目 | 上游 Semaphore | autosys |
 |------|---------------|---------|
 | 界面语言 | 17 种语言 | 只保留简体中文。上游 zh_cn 缺失的 600 多条词条已补译，上游新增但尚未翻译的词条回退显示英文 |
