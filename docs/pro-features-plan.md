@@ -19,7 +19,7 @@
 | 角色映射 / 登录同步 | ✅ 完成 | `pro/api/role_mappings.go`、`pro/db/sql/role_mapping.go`、`pro/services/server/role_sync_svc.go`、`tests/profeatures/role_mapping_test.go`、`role_sync_test.go` | 存储/claim 解析单测通过 |
 | Terraform 库存（state / alias）与 HTTP backend | ✅ 完成 | `pro/api/projects/terraform_inventory.go`、`pro/db/sql/terraform_inventory.go`、`pro/api/terraform.go`、`tests/profeatures/terraform_test.go` | 存储 + HTTP backend 协议（Basic 认证、状态读写、LOCK/UNLOCK、任务别名）+ API 单测通过 |
 | 项目级 Runner | ✅ 完成 | `pro/api/projects/runners.go`、`tests/profeatures/runners_test.go` | CRUD、跨项目隔离、标签、注册令牌、全局 Runner 隔离测试通过 |
-| Secret Storage（Vault / AWS SM / Azure KV / DVLS） | ⏳ 待实现 | `pro/services/server/secret_storage_svc.go`、`access_key_serializer_*.go` | - |
+| Secret Storage（Vault / OpenBao / AWS SM / Azure KV / DVLS） | ✅ 完成 | `pro/services/server/secret_storage_svc.go`、`secret_backend.go`、`access_key_serializer_{vault,aws_sm,azure_kv,dvls}.go`、`tests/profeatures/secret_storage_test.go`、`secret_backends_test.go` | 四个后端（Vault 用本地假服务，其余用协议假服务）序列化/反序列化/删除/列表 + 项目级与环境级同步测试通过 |
 | Task 输出 / 阶段解析 / 任务摘要 | ⏳ 待实现 | `pro/services/tasks/task_outputs_factory.go`、`pro/pkg/stage_parsers/next_step.go`、`pro/db/sql/ansible_task.go` | - |
 | Docker 执行器 / K8s 执行器 | ⏳ 待实现 | `pro/services/tasks/docker/config.go`、`pro/services/tasks/k8s/config.go` | - |
 | Workflows 工作流 | ⏳ 待实现 | `pro/api/projects/workflows.go`、`pro/db/sql/workflow.go`、`pro/services/server/workflow_svc.go` | - |
