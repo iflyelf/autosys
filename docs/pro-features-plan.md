@@ -21,7 +21,7 @@
 | 项目级 Runner | ✅ 完成 | `pro/api/projects/runners.go`、`tests/profeatures/runners_test.go` | CRUD、跨项目隔离、标签、注册令牌、全局 Runner 隔离测试通过 |
 | Secret Storage（Vault / OpenBao / AWS SM / Azure KV / DVLS） | ✅ 完成 | `pro/services/server/secret_storage_svc.go`、`secret_backend.go`、`access_key_serializer_{vault,aws_sm,azure_kv,dvls}.go`、`tests/profeatures/secret_storage_test.go`、`secret_backends_test.go` | 四个后端（Vault 用本地假服务，其余用协议假服务）序列化/反序列化/删除/列表 + 项目级与环境级同步测试通过 |
 | Task 输出 / 阶段解析 / 任务摘要 | ✅ 完成 | `pro/services/tasks/task_outputs_factory.go`（含 Ansible 回调插件）、`pro/pkg/stage_parsers/next_step.go`、`pro/db/sql/ansible_task.go`、`tests/profeatures/task_summary_test.go` | outputs 收集/校验/合并 + Ansible 主机统计与失败任务解析测试通过；Terraform 阶段行暂未生成 |
-| Docker 执行器 / K8s 执行器 | ⏳ 待实现 | `pro/services/tasks/docker/config.go`、`pro/services/tasks/k8s/config.go` | - |
+| Docker 执行器 / K8s 执行器 | 🚧 进行中 | 运行时客户端已完成：`pro/services/tasks/container/{runtime,docker,k8s}.go`（Docker Engine API 容器执行/日志多路复用/取消清理；K8s Pod 创建/轮询/日志/清理，kubeconfig 与 in-cluster 认证）+ `tests/profeatures/container_runtime_test.go`；**待做**：`pro/services/tasks/docker|k8s/config.go` 的 ExecutorProvider（复用 LocalExecutor 的 Prepare，把任务命令放进容器/Pod 执行） | 运行时客户端用协议假服务测试通过 |
 | Workflows 工作流 | ⏳ 待实现 | `pro/api/projects/workflows.go`、`pro/db/sql/workflow.go`、`pro/services/server/workflow_svc.go` | - |
 | HA 高可用（Redis） | ⏳ 待实现 | `pro/services/ha/ha.go`、`pro/services/tasks/task_state_store_factory.go` | - |
 
