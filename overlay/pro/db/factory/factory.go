@@ -10,7 +10,7 @@ func NewTerraformStore(store db.Store) db.TerraformStore {
 }
 
 func NewAnsibleTaskRepository(store db.Store) db.AnsibleTaskRepository {
-	return &sql.AnsibleTaskStoreImpl{}
+	return sql.NewAnsibleTask(store)
 }
 
 func NewWorkflowStore(store db.Store) db.WorkflowManager {
