@@ -3,7 +3,36 @@
 > 目标：在不依赖 Semaphore PRO 私有模块的前提下，自行实现在开源版里被
 > `features.*` 开关屏蔽、由 `pro/` 目录下空实现（stub）占位的功能。
 >
-> 状态：方案设计（未开始编码）。日期：2026-12。
+> 状态：实施中（按模块逐个自研实现，进度见下表）。日期：2026-12。
+
+## 0. 实施进度
+
+实现全部放在 [`overlay/`](../overlay) 目录，构建时由 [`scripts/apply-overlay.js`](../scripts/apply-overlay.js)
+覆盖到上游对应占位文件；不改动或最小改动上游文件，上游升级只需照常执行。
+
+| 能力 | 状态 | overlay 文件 | 验证 |
+|------|------|-------------|------|
+| overlay 构建机制、CI Go 单测 | ✅ 完成 | `<autosys>/scripts/apply-overlay.js`、`.github/workflows/go-test.yml` | 构建与 `go test ./...` 通过 |
+| 功能开关（自托管授权，默认全开） | ✅ 完成 | `pro/pkg/features/features.go`、`pro/services/server/subscription_svc.go`、`pro/api/subscriptions.go` | 上游 api/services/db 测试全通过 |
+| 审计日志筛选 / 导出（CSV、JSONL） | ✅ 完成 | `pro/api/audit.go`、`db/audit_filter.go`、`db/sql/audit_event_filter.go`(+测试) | 新增 SQL 单测 + 上游审计接口测试通过 |
+| 自定义角色 / 全局角色 | ⏳ 待实现 | `pro/api/roles.go`、`pro/api/global_roles.go`、`pro/db/sql/global_role.go` | - |
+| 角色映射 / 登录同步 | ⏳ 待实现 | `pro/api/role_mappings.go`、`pro/db/sql/role_mapping.go`、`pro/services/server/role_sync_svc.go` | - |
+| Terraform 库存（state / alias）与 HTTP backend | ⏳ 待实现 | `pro/api/projects/terraform_inventory.go`、`pro/db/sql/terraform_inventory.go`、`pro/api/terraform.go` | - |
+| 项目级 Runner | ⏳ 待实现 | `pro/api/projects/runners.go` | - |
+| Secret Storage（Vault / AWS SM / Azure KV / DVLS） | ⏳ 待实现 | `pro/services/server/secret_storage_svc.go`、`access_key_serializer_*.go` | - |
+| Task 输出 / 阶段解析 / 任务摘要 | ⏳ 待实现 | `pro/services/tasks/task_outputs_factory.go`、`pro/pkg/stage_parsers/next_step.go`、`pro/db/sql/ansible_task.go` | - |
+| Docker 执行器 / K8s 执行器 | ⏳ 待实现 | `pro/services/tasks/docker/config.go`、`pro/services/tasks/k8s/config.go` | - |
+| Workflows 工作流 | ⏳ 待实现 | `pro/api/projects/workflows.go`、`pro/db/sql/workflow.go`、`pro/services/server/workflow_svc.go` | - |
+| HA 高可用（Redis） | ⏳ 待实现 | `pro/services/ha/ha.go`、`pro/services/tasks/task_state_store_factory.go` | - |
+
+### 功能开关说明
+
+`pro/pkg/features/features.go` 的 `GetFeatures(user, plan)`：
+
+- `plan` 为空（无授权）时返回空功能集，保持上游语义；
+- 自托管授权计划（`enterprise_selfhosted`）下返回 autosys 已实现的全部功能；
+- 可用环境变量 `AUTOSYS_FEATURES_DISABLED=workflows,docker_executor` 在部署层面逐项关闭；
+- 授权服务 `subscription_svc` 报告不自毁、不过期的自托管授权，不限用户数 / Runner 数。
 
 ## 1. 背景与边界
 

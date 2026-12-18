@@ -51,10 +51,12 @@ RUN set -eux; \
     git checkout -q --detach FETCH_HEAD; \
     echo "semaphore source: $(git rev-parse HEAD)"
 
-# 应用 autosys 定制补丁并生成只含中文的语言包
+# 应用自研功能 overlay(覆盖上游占位文件)、autosys 定制补丁, 并生成只含中文的语言包
 COPY scripts/ /autosys/scripts/
+COPY overlay/ /autosys/overlay/
 COPY i18n/ /autosys/i18n/
 RUN set -eux; \
+    node /autosys/scripts/apply-overlay.js /src /autosys/overlay; \
     node /autosys/scripts/apply-patches.js /src; \
     node /autosys/scripts/merge-i18n.js /src/web/src/lang /autosys/i18n/zh_cn.json
 

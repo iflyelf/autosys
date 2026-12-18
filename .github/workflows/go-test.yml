@@ -1,0 +1,53 @@
+#=================================================
+# https://github.com/iflyelf/autosys
+# Lisence: MIT
+# Author: iflyelf
+# Blog: https://www.xiaonuo.live
+#=================================================
+# 在最新一次推送时, 拉取 Dockerfile 里记录的上游版本, 应用 overlay 后运行 Go 单元测试,
+# 保证自研功能不会破坏上游已有行为。
+name: Go 单元测试
+
+on:
+  push:
+    paths:
+      - 'overlay/**'
+      - 'scripts/**'
+      - '.github/workflows/go-test.yml'
+  pull_request:
+    paths:
+      - 'overlay/**'
+      - 'scripts/**'
+  workflow_dispatch:
+
+concurrency:
+  group: go-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 拉取上游源码并应用 overlay
+        id: src
+        run: |
+          set -euo pipefail
+          REF=$(grep -oP '^ARG SEMAPHORE_REF=\K\S+' Dockerfile | head -1)
+          echo "上游版本: ${REF}"
+          git clone --depth 1 --branch "${REF}" https://github.com/semaphoreui/semaphore.git src
+          node scripts/apply-overlay.js src overlay
+          echo "source=src" >> "${GITHUB_OUTPUT}"
+
+      - name: 安装 Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: src/go.mod
+          cache-dependency-path: src/go.sum
+
+      - name: 运行单元测试
+        working-directory: src
+        run: go test ./...

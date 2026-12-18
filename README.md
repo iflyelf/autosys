@@ -13,8 +13,8 @@ autosys（自动化平台）是 [Semaphore UI](https://github.com/semaphoreui/se
 
 ## 与上游的差异
 
-> 开源版里被 PRO 开关屏蔽的功能（工作流、自定义角色、审计过滤导出等）的**自研实现规划**见
-> [`docs/pro-features-plan.md`](./docs/pro-features-plan.md)。目前仅为方案设计，未开始编码。
+> 开源版里被 PRO 开关屏蔽的功能（工作流、自定义角色、审计过滤导出等）由 autosys 自行实现，
+> 全部功能默认开放。设计、实施进度与模块清单见 [`docs/pro-features-plan.md`](./docs/pro-features-plan.md)。
 
 | 项目 | 上游 Semaphore | autosys |
 |------|---------------|---------|
@@ -25,20 +25,26 @@ autosys（自动化平台）是 [Semaphore UI](https://github.com/semaphoreui/se
 | 默认时区 | `UTC` | `Asia/Shanghai` |
 | 运行用户 | `semaphore`（uid 1001） | `root` |
 | 基础镜像 | Alpine | `iflyelf/ubuntu:lite`（Ubuntu） |
+| 增强功能 | PRO 授权后可用 | 自研实现，默认全部开启（`AUTOSYS_FEATURES_DISABLED` 可逐项关闭） |
 
 配置用的环境变量名与上游一致（`SEMAPHORE_*`），上游文档中的配置项可以直接使用。
 
 ### 定制方式
 
-旧版直接用整份文件覆盖上游源码，上游每次升级都要手工合并。现在改为在构建时打补丁：
+旧版直接用整份文件覆盖上游源码，上游每次升级都要手工合并。现在改为在构建时应用 overlay 与补丁：
 
 1. 拉取上游指定版本源码；
-2. [`scripts/apply-patches.js`](./scripts/apply-patches.js) 删除其他语言，并修改品牌、命令名、默认路径和时区。
+2. [`scripts/apply-overlay.js`](./scripts/apply-overlay.js) 把 [`overlay/`](./overlay) 里的自研实现文件
+   覆盖到上游占位文件上（新增功能全部在这个目录里，见 `docs/pro-features-plan.md`）；
+3. [`scripts/apply-patches.js`](./scripts/apply-patches.js) 删除其他语言，并修改品牌、命令名、默认路径和时区。
    每处替换都必须命中，上游代码有变动时构建直接失败，不会漏改；
-3. [`scripts/merge-i18n.js`](./scripts/merge-i18n.js) 按 `en.js` 的 key 合并上游 `zh_cn.js`
+4. [`scripts/merge-i18n.js`](./scripts/merge-i18n.js) 按 `en.js` 的 key 合并上游 `zh_cn.js`
    和 [`i18n/zh_cn.json`](./i18n/zh_cn.json) 中的补译，生成最终的 `zh_cn.js`。
 
 上游新增词条后，构建日志会打印 `WARN: N 条上游新增词条暂无中文`。把这些 key 的中文写进 `i18n/zh_cn.json` 即可。
+
+Go 单元测试由 [`.github/workflows/go-test.yml`](./.github/workflows/go-test.yml) 运行：拉取当前上游版本、
+应用 overlay 后执行 `go test ./...`，确保自研实现不破坏上游原有行为。
 
 ## 特性
 
