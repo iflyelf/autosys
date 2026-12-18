@@ -32,10 +32,55 @@ fi
 echo "✅ /api/ping 正常"
 
 # 管理员登录
-CODE=$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+JAR=$(mktemp)
+trap 'rm -f "$JAR"; docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
+CODE=$(curl -s -c "$JAR" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
   -d "{\"auth\":\"admin\",\"password\":\"${PASS}\"}" "http://127.0.0.1:${PORT}/api/auth/login")
 [ "$CODE" = 204 ] || { echo "ERROR: 登录失败 HTTP $CODE"; docker logs "$NAME"; exit 1; }
 echo "✅ 管理员登录正常"
+
+# 自研增强功能: 功能开关全部打开, 对应接口不再是 404
+INFO=$(curl -fsS -b "$JAR" "http://127.0.0.1:${PORT}/api/info")
+echo "$INFO" | jq -e '.features
+  | .workflows and .workflow_integrations_management and .audit_log_filters
+    and .project_runners and .terraform_backend and .task_summary
+    and .secret_storages and .secret_storage_management and .secret_storage_management_ex
+    and .custom_roles_management and .global_roles_management
+    and .docker_executor and .k8s_executor' >/dev/null \
+  || { echo "ERROR: 功能开关未全部开启: $(echo "$INFO" | jq -c .features)"; exit 1; }
+echo "✅ 功能开关正常"
+
+expect_200() {
+  local path="$1" method="${2:-GET}" data="${3:-}"
+  local code
+  if [ -n "$data" ]; then
+    code=$(curl -s -b "$JAR" -o /dev/null -w '%{http_code}' -X "$method" -H 'Content-Type: application/json' -d "$data" "http://127.0.0.1:${PORT}${path}")
+  else
+    code=$(curl -s -b "$JAR" -o /dev/null -w '%{http_code}' -X "$method" "http://127.0.0.1:${PORT}${path}")
+  fi
+  [ "$code" = 200 ] || [ "$code" = 201 ] || { echo "ERROR: ${method} ${path} 返回 HTTP ${code}"; exit 1; }
+}
+
+# 角色 / 全局角色 / 角色映射 / Runner
+expect_200 /api/roles
+expect_200 /api/global-roles
+expect_200 /api/global-roles/permissions
+expect_200 /api/role_mappings
+expect_200 /api/runners
+expect_200 /api/runner_tags
+# 审计日志筛选与导出
+expect_200 '/api/audit/events?outcome=success'
+expect_200 '/api/audit/events/export?format=csv'
+expect_200 '/api/audit/events/export?format=jsonl'
+# 工作流接口: 建一个项目后工作流列表应为 200 (实现前是 404)
+PROJECT_ID=$(curl -fsS -b "$JAR" -H 'Content-Type: application/json' -d '{"name":"smoke"}' \
+  "http://127.0.0.1:${PORT}/api/projects" | jq -r '.id // empty')
+[ -n "$PROJECT_ID" ] || { echo "ERROR: 创建项目失败"; exit 1; }
+expect_200 "/api/project/${PROJECT_ID}/workflows"
+expect_200 "/api/project/${PROJECT_ID}/roles"
+expect_200 "/api/project/${PROJECT_ID}/roles/all"
+expect_200 "/api/project/${PROJECT_ID}/templates"
+echo "✅ 增强功能接口正常 (roles / audit / runners / workflows)"
 
 # 前端标题为中文, 只打包了中文国旗
 curl -fsS "http://127.0.0.1:${PORT}/" | grep -q '<title>自动化平台</title>'

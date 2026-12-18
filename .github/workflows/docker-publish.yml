@@ -27,6 +27,8 @@ on:
       - 'Dockerfile'
       - 'scripts/**'
       - 'i18n/**'
+      # 自研功能 overlay(包含 tests/): 覆盖上游占位文件, 必须触发镜像重建
+      - 'overlay/**'
       # 只监听真正进入镜像的 conf 目录(conf/mysql 仅供 docker-compose 使用)
       - 'conf/ansible/**'
       - '.github/workflows/docker-publish.yml'
