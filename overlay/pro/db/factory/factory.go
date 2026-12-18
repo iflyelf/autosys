@@ -14,7 +14,7 @@ func NewAnsibleTaskRepository(store db.Store) db.AnsibleTaskRepository {
 }
 
 func NewWorkflowStore(store db.Store) db.WorkflowManager {
-	return &sql.WorkflowStoreImpl{}
+	return sql.NewWorkflowStore(store)
 }
 
 func NewGlobalRoleStore(store db.Store) db.GlobalRoleStore {
