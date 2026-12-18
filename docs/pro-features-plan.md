@@ -15,8 +15,8 @@
 | overlay 构建机制、CI Go 单测 | ✅ 完成 | `<autosys>/scripts/apply-overlay.js`、`.github/workflows/go-test.yml` | 构建与 `go test ./...` 通过 |
 | 功能开关（自托管授权，默认全开） | ✅ 完成 | `pro/pkg/features/features.go`、`pro/services/server/subscription_svc.go`、`pro/api/subscriptions.go` | 上游 api/services/db 测试全通过 |
 | 审计日志筛选 / 导出（CSV、JSONL） | ✅ 完成 | `pro/api/audit.go`、`db/audit_filter.go`、`db/sql/audit_event_filter.go`(+测试) | 新增 SQL 单测 + 上游审计接口测试通过 |
-| 自定义角色 / 全局角色 | ⏳ 待实现 | `pro/api/roles.go`、`pro/api/global_roles.go`、`pro/db/sql/global_role.go` | - |
-| 角色映射 / 登录同步 | ⏳ 待实现 | `pro/api/role_mappings.go`、`pro/db/sql/role_mapping.go`、`pro/services/server/role_sync_svc.go` | - |
+| 自定义角色 / 全局角色 | ✅ 完成 | `pro/api/roles.go`、`pro/api/global_roles.go`、`pro/db/sql/global_role.go`、`pro/db/factory/factory.go`、`tests/profeatures/global_role_test.go` | 存储单测 + 上游全量 `go test ./...` 通过 |
+| 角色映射 / 登录同步 | ✅ 完成 | `pro/api/role_mappings.go`、`pro/db/sql/role_mapping.go`、`pro/services/server/role_sync_svc.go`、`tests/profeatures/role_mapping_test.go`、`role_sync_test.go` | 存储/claim 解析单测通过 |
 | Terraform 库存（state / alias）与 HTTP backend | ⏳ 待实现 | `pro/api/projects/terraform_inventory.go`、`pro/db/sql/terraform_inventory.go`、`pro/api/terraform.go` | - |
 | 项目级 Runner | ⏳ 待实现 | `pro/api/projects/runners.go` | - |
 | Secret Storage（Vault / AWS SM / Azure KV / DVLS） | ⏳ 待实现 | `pro/services/server/secret_storage_svc.go`、`access_key_serializer_*.go` | - |

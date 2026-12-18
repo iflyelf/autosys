@@ -74,6 +74,20 @@ func GetFeatures(_ *db.User, plan string) pro_interfaces.Features {
 	return applyFeatureSwitches(allFeatures())
 }
 
+// Enabled 判断部署开关是否允许某个功能 (按 JSON 字段名, 例如 workflows)。
+// 供拿不到授权服务的控制器使用。
+func Enabled(name string) bool {
+	data, err := json.Marshal(applyFeatureSwitches(allFeatures()))
+	if err != nil {
+		return false
+	}
+	values := map[string]bool{}
+	if err = json.Unmarshal(data, &values); err != nil {
+		return false
+	}
+	return values[name]
+}
+
 // CurrentPlan 是激活授权的计划名, 无授权或非激活状态返回空字符串。
 func CurrentPlan(subscription pro_interfaces.SubscriptionService) (string, error) {
 	token, err := subscription.GetToken()
