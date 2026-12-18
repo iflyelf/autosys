@@ -103,10 +103,16 @@ func ValidateWorkflowTemplate(d coreDB.WorkflowTemplateValidationStore, workflow
 				}
 			}
 		case coreDB.WorkflowNodeApprovalKind:
+			if len(node.SurveyInputs) > 0 {
+				return workflowValidationError("workflow node %d: only a task node may carry survey inputs", node.ID)
+			}
 			if node.ApprovalTimeout != nil && *node.ApprovalTimeout <= 0 {
 				return workflowValidationError("workflow node %d: approval timeout must be greater than zero", node.ID)
 			}
 		case coreDB.WorkflowNodeDelayKind:
+			if len(node.SurveyInputs) > 0 {
+				return workflowValidationError("workflow node %d: only a task node may carry survey inputs", node.ID)
+			}
 			if node.DelaySeconds == nil || *node.DelaySeconds <= 0 {
 				return workflowValidationError("workflow node %d: delay duration must be greater than zero", node.ID)
 			}

@@ -260,14 +260,6 @@ func (s *workflowService) StartWorkflow(ctx context.Context, workflow db.Workflo
 		ctx = context.Background()
 	}
 
-	if workflow.RevisionID == 0 || len(workflow.Nodes) == 0 {
-		fresh, err := s.workflowRepo.GetWorkflowTemplate(workflow.ProjectID, workflow.ID)
-		if err != nil {
-			return db.WorkflowRun{}, err
-		}
-		workflow = fresh
-	}
-
 	if err := prodb.ValidateWorkflowTemplate(s.templateReceiver, workflow); err != nil {
 		return db.WorkflowRun{}, err
 	}
