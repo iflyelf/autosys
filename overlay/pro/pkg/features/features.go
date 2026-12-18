@@ -24,9 +24,10 @@ func allFeatures() pro_interfaces.Features {
 		HighAvailability:               true,
 		Workflows:                      true,
 		WorkflowIntegrationsManagement: true,
-		DockerExecutor:                 true,
-		K8sExecutor:                    true,
-		AuditLogFilters:                true,
+		// Docker / K8s 执行器: 容器运行时客户端已完成, ExecutorProvider 接入后开启
+		DockerExecutor:  false,
+		K8sExecutor:     false,
+		AuditLogFilters: true,
 	}
 }
 
