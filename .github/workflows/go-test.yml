@@ -40,6 +40,7 @@ jobs:
           echo "上游版本: ${REF}"
           git clone --depth 1 --branch "${REF}" https://github.com/semaphoreui/semaphore.git src
           node scripts/apply-overlay.js src overlay
+          node scripts/apply-patches.js src
           echo "source=src" >> "${GITHUB_OUTPUT}"
 
       - name: 安装 Go
