@@ -108,7 +108,7 @@ func containsFold(s, sub string) bool {
 	return false
 }
 
-// Options 描述一个 Redis / Redis Sentinel 连接。
+// Options 描述一个 Redis / Redis Sentinel / Redis Cluster 连接。
 type Options struct {
 	// Addr 直接连接模式下的地址 host:port。
 	Addr string
@@ -133,6 +133,12 @@ type Options struct {
 	// SentinelUser / SentinelPass 连接 Sentinel 节点自身使用的凭据。
 	SentinelUser string
 	SentinelPass string
+
+	// UseCluster 为 true 时以 Redis Cluster 方式连接, ClusterAddrs 为种子节点地址
+	// (任意几个集群节点即可, 客户端通过 CLUSTER SLOTS 自动发现全部主节点并按槽位路由)。
+	// 注意: Redis Cluster 只支持 0 号库, DB 会被忽略。
+	UseCluster   bool
+	ClusterAddrs []string
 }
 
 func (o Options) withDefaults() Options {
@@ -148,8 +154,11 @@ func (o Options) withDefaults() Options {
 	if o.PoolSize <= 0 {
 		o.PoolSize = 16
 	}
-	if !o.UseSentinel && o.Addr == "" {
+	if !o.UseSentinel && !o.UseCluster && o.Addr == "" {
 		o.Addr = "127.0.0.1:6379"
+	}
+	if o.UseCluster {
+		o.UseSentinel = false
 	}
 	return o
 }
@@ -164,6 +173,13 @@ func DefaultContext(timeout time.Duration) (context.Context, context.CancelFunc)
 
 // Describe 返回人类可读的后端描述, 用于日志和集群面板。
 func (o Options) Describe() string {
+	if o.UseCluster {
+		first := ""
+		if len(o.ClusterAddrs) > 0 {
+			first = o.ClusterAddrs[0]
+		}
+		return fmt.Sprintf("cluster/%s(%d seeds)", first, len(o.ClusterAddrs))
+	}
 	if o.UseSentinel {
 		first := ""
 		if len(o.SentinelAddrs) > 0 {

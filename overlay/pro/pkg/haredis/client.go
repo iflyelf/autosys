@@ -26,6 +26,10 @@ type Client struct {
 	masterMu   sync.Mutex
 	masterAddr string
 
+	clusterMu sync.Mutex
+	cluster   *clusterTopology
+	clusterRR uint64
+
 	subsMu sync.Mutex
 	subs   map[*Subscription]struct{}
 
@@ -33,9 +37,10 @@ type Client struct {
 }
 
 type conn struct {
-	raw net.Conn
-	br  *bufio.Reader
-	bw  *bufio.Writer
+	addr string
+	raw  net.Conn
+	br   *bufio.Reader
+	bw   *bufio.Writer
 }
 
 func (c *conn) close() {
@@ -98,6 +103,16 @@ func (c *Client) Close() error {
 // ---------------------------------------------------------------------------
 
 func (c *Client) resolveMaster(ctx context.Context) (string, error) {
+	if c.opts.UseCluster {
+		// 集群模式下 Pub/Sub 等无 key 操作用任意主节点即可 (普通 Pub/Sub 在集群内广播)。
+		if topo, err := c.clusterTopology(ctx, false); err == nil && len(topo.masters) > 0 {
+			return topo.masters[0], nil
+		}
+		if len(c.opts.ClusterAddrs) > 0 {
+			return c.opts.ClusterAddrs[0], nil
+		}
+		return "", errors.New("haredis: no cluster seed addresses configured")
+	}
 	if !c.opts.UseSentinel {
 		return c.opts.Addr, nil
 	}
@@ -230,7 +245,7 @@ func (c *Client) dial(ctx context.Context, addr string, sentinel bool, forSubscr
 		raw = tlsConn
 	}
 
-	cn := &conn{raw: raw, br: bufio.NewReaderSize(raw, 32*1024), bw: bufio.NewWriterSize(raw, 32*1024)}
+	cn := &conn{addr: addr, raw: raw, br: bufio.NewReaderSize(raw, 32*1024), bw: bufio.NewWriterSize(raw, 32*1024)}
 
 	// 握手阶段给一个统一的超时, 避免 AUTH/SELECT 卡住。
 	deadline := time.Now().Add(c.opts.DialTimeout)
@@ -256,7 +271,7 @@ func (c *Client) dial(ctx context.Context, addr string, sentinel bool, forSubscr
 		}
 	}
 
-	if !sentinel && c.opts.DB != 0 {
+	if !sentinel && !c.opts.UseCluster && c.opts.DB != 0 {
 		if _, err = c.execOnConn(ctx, cn, []any{"SELECT", c.opts.DB}); err != nil {
 			cn.close()
 			return nil, fmt.Errorf("redis select db %d: %w", c.opts.DB, err)
@@ -473,6 +488,9 @@ func isNetError(err error) bool {
 func (c *Client) do(ctx context.Context, args ...any) (any, error) {
 	if ctx == nil {
 		ctx = context.Background()
+	}
+	if c.opts.UseCluster {
+		return c.doCluster(ctx, args...)
 	}
 	var lastErr error
 	for attempt := 0; attempt < 2; attempt++ {
@@ -836,6 +854,9 @@ func (c *Client) Publish(ctx context.Context, channel, payload string) (int64, e
 
 // Info 返回 INFO 文本。
 func (c *Client) Info(ctx context.Context, section string) (string, error) {
+	if c.opts.UseCluster {
+		return c.clusterInfo(ctx, section)
+	}
 	var reply any
 	var err error
 	if section == "" {
@@ -857,6 +878,9 @@ func (c *Client) Info(ctx context.Context, section string) (string, error) {
 func (c *Client) ScanKeys(ctx context.Context, pattern string) ([]string, error) {
 	if pattern == "" {
 		pattern = "*"
+	}
+	if c.opts.UseCluster {
+		return c.clusterScanKeys(ctx, pattern)
 	}
 	seen := make(map[string]struct{})
 	cursor := "0"
@@ -893,6 +917,9 @@ func (c *Client) ScanKeys(ctx context.Context, pattern string) ([]string, error)
 }
 
 func (c *Client) keysFallback(ctx context.Context, pattern string) ([]string, error) {
+	if c.opts.UseCluster {
+		return c.clusterKeysFallback(ctx, pattern)
+	}
 	reply, err := c.do(ctx, "KEYS", pattern)
 	if err != nil {
 		return nil, err

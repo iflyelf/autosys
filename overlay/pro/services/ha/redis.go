@@ -93,6 +93,16 @@ func OptionsFromConfig(cfg *util.HAConfig) (haredis.Options, bool) {
 			opt.TLSSkipVerify = cfg.RedisSentinel.TLSSkipVerify
 		}
 		return opt, true
+	case util.HAEngineRedisCluster:
+		opt := haredis.Options{UseCluster: true}
+		if cfg.RedisCluster != nil {
+			opt.ClusterAddrs = append([]string(nil), cfg.RedisCluster.Addrs...)
+			opt.User = cfg.RedisCluster.User
+			opt.Pass = cfg.RedisCluster.Pass
+			opt.TLS = cfg.RedisCluster.TLS
+			opt.TLSSkipVerify = cfg.RedisCluster.TLSSkipVerify
+		}
+		return opt, true
 	default:
 		return haredis.Options{}, false
 	}

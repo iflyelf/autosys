@@ -34,6 +34,9 @@ type fakeRedis struct {
 	sentinelName string
 	sentinelAddr string
 
+	// cluster 非空时该节点作为假 Redis Cluster 的一员参与路由 (见 ha_cluster_test.go)。
+	cluster *fakeRedisCluster
+
 	publishCount int
 }
 
@@ -413,6 +416,12 @@ func (s *fakeRedis) handle(c *fakeConn, args []string) (reply any, closeConn boo
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.cleanupLocked(now)
+
+	if s.cluster != nil {
+		if reply, handled := s.cluster.intercept(c, s, cmd, args); handled {
+			return reply, false, nil
+		}
+	}
 
 	switch cmd {
 	case "PING":

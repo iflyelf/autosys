@@ -111,6 +111,67 @@ patch('deployment/docker/server/server-wrapper', [
   ['"Starting semaphore server"', '"Starting autosys server"'],
 ]);
 
+// ---------- 4. HA Redis Cluster 支持 (ha.engine = redis_cluster) ----------
+// 上游没有 Redis Cluster 引擎, 这里补充配置结构; 客户端实现在 overlay/pro/pkg/haredis/cluster.go
+patch('util/config.go', [
+  [
+    '\tHAEngineRedisSentinel HAEngineType = "redis_sentinel"\n)',
+    '\tHAEngineRedisSentinel HAEngineType = "redis_sentinel"\n' +
+    '\t// HAEngineRedisCluster is a Redis Cluster deployment, configured in\n' +
+    '\t// ha.redis_cluster. Any of the cluster nodes can be listed as a seed.\n' +
+    '\tHAEngineRedisCluster HAEngineType = "redis_cluster"\n)',
+  ],
+  [
+    'rule:"^(redis|redis_sentinel)?$" env:"SEMAPHORE_HA_ENGINE"',
+    'rule:"^(redis|redis_sentinel|redis_cluster)?$" env:"SEMAPHORE_HA_ENGINE"',
+  ],
+  [
+    '\tRedis         *HARedisConfig         `json:"redis,omitempty"`\n' +
+    '\tRedisSentinel *HARedisSentinelConfig `json:"redis_sentinel,omitempty"`\n}',
+    '\tRedis         *HARedisConfig         `json:"redis,omitempty"`\n' +
+    '\tRedisSentinel *HARedisSentinelConfig `json:"redis_sentinel,omitempty"`\n' +
+    '\tRedisCluster  *HARedisClusterConfig  `json:"redis_cluster,omitempty"`\n}',
+  ],
+  [
+    'func (c *HARedisSentinelConfig) IsSet() bool {\n' +
+    '\treturn c != nil && (c.MasterName != "" || len(c.Addrs) > 0)\n}',
+    'func (c *HARedisSentinelConfig) IsSet() bool {\n' +
+    '\treturn c != nil && (c.MasterName != "" || len(c.Addrs) > 0)\n}\n\n' +
+    '// HARedisClusterConfig connects the HA nodes to a Redis Cluster. Used when\n' +
+    '// ha.engine is `redis_cluster`.\n' +
+    'type HARedisClusterConfig struct {\n' +
+    '\t// Cluster node addresses, `host:port` each. Any subset of the cluster\n' +
+    '\t// (even a single node) works as seeds: the client discovers all masters\n' +
+    '\t// with CLUSTER SLOTS. As an environment variable, a JSON array string.\n' +
+    '\tAddrs []string `json:"addrs,omitempty" env:"SEMAPHORE_HA_REDIS_CLUSTER_ADDRS"`\n' +
+    '\t// Username (ACL) for the Redis Cluster nodes.\n' +
+    '\tUser string `json:"user,omitempty" env:"SEMAPHORE_HA_REDIS_CLUSTER_USER"`\n' +
+    '\t// Password for the Redis Cluster nodes.\n' +
+    '\tPass string `json:"pass,omitempty" env:"SEMAPHORE_HA_REDIS_CLUSTER_PASS,sensitive"`\n' +
+    '\t// Enable TLS for the Redis Cluster connections.\n' +
+    '\tTLS bool `json:"tls,omitempty" env:"SEMAPHORE_HA_REDIS_CLUSTER_TLS"`\n' +
+    '\t// Skip TLS certificate verification for the Redis Cluster connections.\n' +
+    '\tTLSSkipVerify bool `json:"tls_skip_verify,omitempty" env:"SEMAPHORE_HA_REDIS_CLUSTER_TLS_SKIP_VERIFY"`\n}\n\n' +
+    '// IsSet reports whether the block carries any Redis Cluster settings.\n' +
+    'func (c *HARedisClusterConfig) IsSet() bool {\n' +
+    '\treturn c != nil && (len(c.Addrs) > 0 || c.User != "" || c.Pass != "")\n}',
+  ],
+  [
+    '\tswitch c.EngineType() {\n\tcase HAEngineRedisSentinel:',
+    '\tswitch c.EngineType() {\n\tcase HAEngineRedisCluster:\n' +
+    '\t\tif c.RedisCluster == nil || len(c.RedisCluster.Addrs) == 0 {\n' +
+    '\t\t\treturn nil, fmt.Errorf("ha.redis_cluster.addrs must list at least one cluster node when ha.engine is %q", HAEngineRedisCluster)\n' +
+    '\t\t}\n' +
+    '\t\tif c.Redis != nil && c.Redis.Addr != "" {\n' +
+    '\t\t\twarnings = append(warnings, fmt.Sprintf("ha.redis.addr is ignored because ha.engine is %q", HAEngineRedisCluster))\n' +
+    '\t\t}\n' +
+    '\t\tif c.RedisSentinel.IsSet() {\n' +
+    '\t\t\twarnings = append(warnings, fmt.Sprintf("ha.redis_sentinel is ignored because ha.engine is %q", HAEngineRedisCluster))\n' +
+    '\t\t}\n' +
+    '\tcase HAEngineRedisSentinel:',
+  ],
+]);
+
 if (failed) {
   console.error(`共 ${failed} 处补丁未命中, 上游代码可能已变更, 请更新 scripts/apply-patches.js`);
   process.exit(1);
