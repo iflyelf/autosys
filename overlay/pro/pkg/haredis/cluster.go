@@ -447,9 +447,18 @@ func (c *Client) doCluster(ctx context.Context, args ...any) (any, error) {
 }
 
 func (c *Client) doClusterKeyless(ctx context.Context, args ...any) (any, error) {
+	cmd := strings.ToUpper(argString(args[0]))
 	var lastErr error
 	for attempt := 0; attempt < 2; attempt++ {
-		addr, err := c.clusterAnyAddr(ctx)
+		var addr string
+		var err error
+		if cmd == "PUBLISH" || cmd == "SPUBLISH" {
+			// Redis Cluster 中普通 Pub/Sub 不会跨节点广播, 订阅与发布必须落在同一节点:
+			// 订阅端 (resolveMaster) 固定使用排序后的第一个主节点, 发布端也发往同一节点。
+			addr, err = c.resolveMaster(ctx)
+		} else {
+			addr, err = c.clusterAnyAddr(ctx)
+		}
 		if err != nil {
 			lastErr = err
 			c.refreshClusterTopology(ctx)
