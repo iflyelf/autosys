@@ -179,6 +179,15 @@ RUN set -eux; \
     find "${ANSIBLE_VENV_PATH}" -name __pycache__ -prune -exec rm -rf {} +; \
     "${ANSIBLE_VENV_PATH}/bin/ansible" --version
 
+# 抑制 cryptography 51+ 的 DSA 弃用告警 (Ansible 的 ssh_agent 仍导入 DSA, 属无害噪音):
+# 在 venv site-packages 放一个 .pth, Python 启动时注册警告过滤器, 不影响其他警告。
+RUN set -eux; \
+    site="$("${ANSIBLE_VENV_PATH}/bin/python" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"; \
+    printf '%s\n' "import warnings; warnings.filterwarnings('ignore', message=r'DSA is deprecated and support will be removed.*')" > "${site}/zz_autosys_warnings.pth"; \
+    "${ANSIBLE_VENV_PATH}/bin/ansible" --version 2>&1 | tee /tmp/ansible-version.txt; \
+    ! grep -q CryptographyDeprecationWarning /tmp/ansible-version.txt; \
+    rm -f /tmp/ansible-version.txt
+
 # SSH 默认不校验主机密钥 (与上游镜像一致)
 RUN set -eux; \
     mkdir -p /etc/ssh/ssh_config.d; \

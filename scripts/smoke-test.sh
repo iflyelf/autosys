@@ -92,6 +92,10 @@ echo "✅ 中文界面正常"
 # 容器内工具链
 docker exec "$NAME" sh -c '
   set -e
+  # cryptography 的 DSA 弃用告警应已被抑制
+  if ansible --version 2>&1 | grep -q CryptographyDeprecationWarning; then
+    echo "ERROR: ansible --version 仍输出 CryptographyDeprecationWarning" >&2; exit 1
+  fi
   autosys version
   ansible --version | head -1
   ansible-playbook --version | head -1
