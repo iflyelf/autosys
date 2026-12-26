@@ -56,7 +56,7 @@ Go 单元测试由 [`.github/workflows/go-test.yml`](./.github/workflows/go-test
   - Ansible（独立 venv：`/opt/autosys/apps/ansible/venv`），附带 `boto3`、`pywinrm`、`paramiko`、`jmespath`、`netaddr` 等常用库
   - OpenTofu、Terraform、Terragrunt
   - `openssh-client`、`sshpass`、`rsync`、`git`、MySQL 和 PostgreSQL 客户端
-- 自定义 [`ansible.cfg`](./conf/ansible/ansible.cfg)：YAML 输出、SSH 连接复用、pipelining
+- 自定义 [`ansible.cfg`](./conf/ansible/ansible.cfg)：YAML 输出、禁用 SSH 连接复用（规避 `ControlPersist` SIGPIPE 竞争）、pipelining
 - `tini` 作为 PID 1，回收 ansible 产生的僵尸进程
 - 内置 `HEALTHCHECK`，探测 `/api/ping`
 - 自动跟随上游最新正式版，每天定时检查
@@ -155,6 +155,24 @@ docker run -d --name autosys --restart always \
 额外的 Python 依赖写进 `/etc/autosys/requirements.txt`，容器启动时会安装到 ansible venv。
 
 ## 常见问题
+
+### 任务偶发失败：`module_stdout`/`module_stderr` 为空，`rc: -13`
+
+```
+fatal: [10.0.51.22]: FAILED! => {"changed": false, "module_stderr": "", "module_stdout": "", "msg": "Module result deserialization failed: No start of json char found", "rc": -13}
+```
+
+原因：控制端（本容器或 Runner 容器）OpenSSH < 9.1 在 SSH 连接复用（`ControlMaster`/`ControlPersist`）空闲超时与新连接并发时触发 SIGPIPE 的已知问题，见 [ansible#81777](https://github.com/ansible/ansible/issues/81777)。与具体任务命令无关，会随机出现在 `modprobe`、`shell`、Gathering Facts 等任意任务，失败任务重试通常即可成功。
+
+镜像内 `/etc/ansible/ansible.cfg` 已默认配置 `ssh_args = -o ControlMaster=no ...` 禁用连接复用；如果仍出现：
+
+1. 更新 autosys 到包含该配置的镜像版本，并确认容器内配置生效：
+   ```bash
+   docker exec autosys grep -nE 'ssh_args|ControlMaster' /etc/ansible/ansible.cfg
+   ```
+   执行 `-vvv` 任务时，SSH 命令应包含 `-o ControlMaster=no` 且不再出现 `ControlPath/ControlPersist`。
+2. 任务使用 **Runner** 时，Runner 容器也需使用新版镜像；项目 Git 仓库自带的 `ansible.cfg` 会覆盖镜像配置，需同步改为 `ssh_args = -o ControlMaster=no -o ServerAliveInterval=3 -o ServerAliveCountMax=5`。
+3. 也可以在控制端升级 OpenSSH 到 >= 9.1 从根因解决。
 
 ### 任务报 `The module interpreter '/usr/bin/python' was not found`
 
